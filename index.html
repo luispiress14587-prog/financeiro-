@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finance Gold Pro</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:linear-gradient(135deg,#dcdcdc,#b8b8b8);
+  color:#111;
+}
+
+/* HEADER */
+.header{
+  padding:20px;
+  background:linear-gradient(135deg,#c0c0c0,#d4af37);
+  color:#000;
+}
+
+/* GRID */
+.dashboard{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  padding:15px;
+}
+
+.card{
+  background:#ffffff;
+  border-radius:14px;
+  padding:15px;
+  box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+.full{grid-column:span 2}
+
+/* INPUTS */
+input,select,button{
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+  border:none;
+  border-radius:10px;
+}
+
+input,select{
+  background:#f2f2f2;
+}
+
+button{
+  background:#d4af37;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+/* LISTA */
+.item{
+  display:flex;
+  justify-content:space-between;
+  padding:8px 0;
+  border-bottom:1px solid #ddd;
+}
+
+.delete{
+  background:#c62828;
+  color:#fff;
+  padding:4px 8px;
+  border-radius:6px;
+}
+
+/* PROGRESS */
+.progress{
+  height:8px;
+  background:#ddd;
+  border-radius:10px;
+  overflow:hidden;
+}
+
+.bar{
+  height:100%;
+  background:#d4af37;
+}
+
+/* IA BOX */
+.ai{
+  background:#111;
+  color:#d4af37;
+  padding:10px;
+  border-radius:10px;
+  font-size:13px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <h2>💰 Finance Gold Pro</h2>
+  <h3 id="saldo">Saldo: R$ 0,00</h3>
+</div>
+
+<div class="dashboard">
+
+<div class="card">
+  <h4>Saídas</h4>
+  <h2 id="saidaTotal">R$ 0</h2>
+</div>
+
+<div class="card">
+  <h4>Metas</h4>
+  <h2 id="metaCount">0</h2>
+</div>
+
+<div class="card full">
+  <input id="renda" placeholder="Salário mensal">
+</div>
+
+<div class="card full">
+  <input id="desc" placeholder="Descrição">
+  <input id="val" type="number" placeholder="Valor">
+  <select id="cat">
+    <option value="entrada">Entrada</option>
+    <option value="saida">Saída</option>
+  </select>
+  <button onclick="add()">Adicionar</button>
+</div>
+
+<div class="card full">
+  <input type="month" id="filtro">
+</div>
+
+<div class="card full">
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="card full">
+  <h3>🎯 Metas</h3>
+  <input id="metaNome" placeholder="Nome">
+  <input id="metaValor" type="number" placeholder="Valor">
+  <button onclick="addMeta()">Criar</button>
+  <div id="metas"></div>
+</div>
+
+<div class="card full">
+  <h3>📅 Contas a pagar</h3>
+  <input id="contaNome" placeholder="Conta">
+  <input id="contaValor" type="number" placeholder="Valor">
+  <button onclick="addConta()">Adicionar</button>
+  <div id="contas"></div>
+</div>
+
+<div class="card full">
+  <h3>🧠 IA Financeira</h3>
+  <div class="ai" id="ia"></div>
+</div>
+
+<div class="card full">
+  <h3>📊 Transações</h3>
+  <div id="list"></div>
+</div>
+
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("fin")) || {
+  renda:0,
+  gastos:[],
+  metas:[],
+  contas:[]
+};
+
+let chart;
+
+/* SALVAR */
+function save(){
+  localStorage.setItem("fin",JSON.stringify(data));
+}
+
+/* ADD GASTO */
+function add(){
+
+  const desc = document.getElementById("desc");
+  const val = document.getElementById("val");
+  const cat = document.getElementById("cat");
+
+  if(!desc.value || !val.value) return;
+
+  data.gastos.push({
+    desc:desc.value,
+    val:Number(val.value),
+    cat:cat.value,
+    date:new Date().toISOString().slice(0,10)
+  });
+
+  desc.value="";
+  val.value="";
+  save();
+  render();
+}
+
+/* META */
+function addMeta(){
+
+  const nome = document.getElementById("metaNome");
+  const valor = document.getElementById("metaValor");
+
+  data.metas.push({
+    nome:nome.value,
+    valor:Number(valor.value)
+  });
+
+  nome.value="";
+  valor.value="";
+  save();
+  render();
+}
+
+/* CONTAS */
+function addConta(){
+
+  const n = document.getElementById("contaNome");
+  const v = document.getElementById("contaValor");
+
+  data.contas.push({
+    nome:n.value,
+    valor:Number(v.value)
+  });
+
+  n.value="";
+  v.value="";
+  save();
+  render();
+}
+
+/* IA SIMPLES */
+function gerarIA(saidas,renda,saldo){
+
+  if(saidas > renda*0.8){
+    return "⚠️ ALERTA: Você está gastando mais de 80% da sua renda.";
+  }
+
+  if(saidas > renda*0.5){
+    return "📊 Atenção: gastos elevados neste mês.";
+  }
+
+  if(saldo > renda){
+    return "💰 Excelente! Você está economizando bem.";
+  }
+
+  return "📈 Seus gastos estão sob controle.";
+}
+
+/* RENDER */
+function render(){
+
+  const list = document.getElementById("list");
+  const metas = document.getElementById("metas");
+  const contas = document.getElementById("contas");
+  const filtro = document.getElementById("filtro");
+
+  let entradas=0;
+  let saidas=0;
+  let saldo=data.renda||0;
+
+  list.innerHTML="";
+  metas.innerHTML="";
+  contas.innerHTML="";
+
+  let filtrados = data.gastos.filter(g=>{
+    return !filtro.value || g.date.startsWith(filtro.value);
+  });
+
+  filtrados.forEach(g=>{
+
+    if(g.cat==="entrada"){
+      entradas+=g.val;
+      saldo+=g.val;
+    } else {
+      saidas+=g.val;
+      saldo-=g.val;
+    }
+
+    list.innerHTML+=`
+    <div class="item">
+      ${g.desc} - R$ ${g.val.toFixed(2)}
+    </div>`;
+  });
+
+  /* metas */
+  data.metas.forEach(m=>{
+    let p=(saldo/m.valor)*100;
+    if(p>100)p=100;
+
+    metas.innerHTML+=`
+    <div>
+      ${m.nome}
+      <div class="progress"><div class="bar" style="width:${p}%"></div></div>
+    </div>`;
+  });
+
+  /* contas */
+  data.contas.forEach(c=>{
+    contas.innerHTML+=`
+    <div class="item">
+      ${c.nome} - R$ ${c.valor.toFixed(2)}
+    </div>`;
+  });
+
+  /* UI */
+  document.getElementById("saldo").innerText="Saldo: R$ "+saldo.toFixed(2);
+  document.getElementById("saidaTotal").innerText="R$ "+saidas.toFixed(2);
+  document.getElementById("metaCount").innerText=data.metas.length;
+
+  /* IA */
+  document.getElementById("ia").innerText = gerarIA(saidas,data.renda,saldo);
+
+  /* CHART */
+  if(chart) chart.destroy();
+
+  chart=new Chart(document.getElementById("chart"),{
+    type:"doughnut",
+    data:{
+      labels:["Entradas","Saídas"],
+      datasets:[{data:[entradas,saidas]}]
+    }
+  });
+}
+
+render();
+
+</script>
+
+</body>
+</html>
